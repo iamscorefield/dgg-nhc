@@ -64,24 +64,30 @@ export default function AdminAffiliateAuditPage() {
       }
 
       // Collect user/intern IDs
-      const internIds = Array.from(new Set(dbTx.map((t: any) => t.intern_id || t.user_id).filter(Boolean)));
+      const internIds = Array.from(new Set(dbTx.map((t: any) => t.referrer_id).filter(Boolean)));
 
-      // 2. Query intern details and user profiles in parallel
-      const [{ data: internProfiles }, { data: userProfiles }] = await Promise.all([
+      // 2. Query intern details, user profiles and primary payout accounts in parallel
+      const [{ data: internProfiles }, { data: userProfiles }, { data: bankRows }] = await Promise.all([
         supabase
           .from('intern_profiles')
-          .select('id, nhc_id, payout_bank_name, payout_account_number')
+          .select('id, nhc_id')
           .in('id', internIds),
         supabase
           .from('profiles')
           .select('id, first_name, last_name')
-          .in('id', internIds)
+          .in('id', internIds),
+        supabase
+          .from('user_bank_accounts')
+          .select('user_id, bank_name, account_number, is_primary')
+          .in('user_id', internIds)
       ]);
 
       const mapped: AffiliateClaim[] = dbTx.map((tx: any) => {
-        const userId = tx.intern_id || tx.user_id;
+        const userId = tx.referrer_id;
         const intern = (internProfiles || []).find((ip) => ip.id === userId);
         const profile = (userProfiles || []).find((p) => p.id === userId);
+        const accounts = (bankRows || []).filter((b) => b.user_id === userId);
+        const bank = accounts.find((b) => b.is_primary) || accounts[0];
 
         let status: AffiliateClaim['status'] = 'Pending Review';
         if (tx.status === 'APPROVED' || tx.status === 'PAID') {
@@ -95,9 +101,9 @@ export default function AdminAffiliateAuditPage() {
           claimCode: `CLM-${tx.id.substring(0, 8).toUpperCase()}`,
           apprenticeName: `${profile?.first_name || 'Apprentice'} ${profile?.last_name || ''}`.trim(),
           nhcId: intern?.nhc_id || 'DGG-NHC-2026',
-          bankName: intern?.payout_bank_name || 'Commercial Bank',
-          accountNumber: intern?.payout_account_number || '•••• ••••',
-          amount: Number(tx.amount) || 0,
+          bankName: bank?.bank_name || 'Commercial Bank',
+          accountNumber: bank?.account_number || '•••• ••••',
+          amount: Number(tx.commission_amount) || 0,
           dateRequested: new Date(tx.created_at).toLocaleDateString('en-US', {
             month: 'short',
             day: 'numeric',

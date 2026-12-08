@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { useRoleGuard } from '@/lib/useRoleGuard';
 import {
   ShieldAlert,
   LayoutDashboard,
@@ -35,6 +36,7 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const authorized = useRoleGuard('admin');
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [adminName, setAdminName] = useState('Master Operations Director');
@@ -176,6 +178,14 @@ export default function AdminLayout({
     if (exact) return pathname === href;
     return pathname === href || (pathname.startsWith(href) && href !== '/admin');
   };
+
+  if (!authorized) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500 text-xs font-mono">
+        Verifying access…
+      </div>
+    );
+  }
 
   return (
     <div className={`min-h-screen flex flex-col lg:flex-row font-sans transition-colors duration-300 ${darkMode ? 'bg-[#07020d] text-white' : 'bg-[#f8fafc] text-slate-800'}`}>

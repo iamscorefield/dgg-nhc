@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getCaller } from '@/lib/serverAuth';
 
 const DGG_SYSTEM_PROMPT = `
 You are the official DGG AI Assistant for apprentices on the DGG-NexusHub platform (dglobalgrowthfield.com).
@@ -46,8 +47,17 @@ TONE & BEHAVIOR:
 `;
 
 export async function POST(req: Request) {
+  // Signed-in users only: otherwise anyone on the internet can spend the Groq quota.
+  const caller = await getCaller(req);
+  if (!caller) {
+    return NextResponse.json({ reply: 'Please sign in to use the assistant.' }, { status: 401 });
+  }
+
   try {
     const { prompt, userContext } = await req.json();
+    if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 4000) {
+      return NextResponse.json({ reply: 'Please send a question of up to 4000 characters.' }, { status: 400 });
+    }
     const apiKey = process.env.GROQ_API_KEY;
 
     if (!apiKey) {

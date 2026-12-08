@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { sendWelcomeEmail } from '@/lib/welcomeEmail';
 
 export async function POST(req: Request) {
   try {
@@ -26,6 +27,13 @@ export async function POST(req: Request) {
       );
     }
 
+    if (typeof password !== 'string' || password.length < 6) {
+      return NextResponse.json(
+        { success: false, message: 'Password must be at least 6 characters.' },
+        { status: 400 }
+      );
+    }
+
     const cleanEmail = email.trim().toLowerCase();
 
     // 1. Create User in Supabase Auth (preserving exact raw password characters)
@@ -48,9 +56,13 @@ export async function POST(req: Request) {
     }
 
     const userId = authUser.user.id;
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const nhcId = `DGG-NHC-2026-${randomSuffix}`;
-    const subdomainHandle = `${firstName.trim().toLowerCase()}-${lastName.trim().toLowerCase()}-${randomSuffix}`.replace(/[^a-z0-9-]/g, '');
+
+    // If any later step fails, delete the auth user. Otherwise the email is stuck:
+    // sign-up says "already registered" and sign-in says "profile not found".
+    const rollback = async () => {
+      await supabaseAdmin.from('profiles').delete().eq('id', userId);
+      await supabaseAdmin.auth.admin.deleteUser(userId);
+    };
 
     // 2. Insert Core Profile
     const { error: profileError } = await supabaseAdmin.from('profiles').insert({
@@ -64,32 +76,50 @@ export async function POST(req: Request) {
     });
 
     if (profileError) {
+      await rollback();
       return NextResponse.json(
         { success: false, message: 'Profile insertion failed: ' + profileError.message },
         { status: 500 }
       );
     }
 
-    // 3. Insert Intern Specific Profile
-    const { error: internError } = await supabaseAdmin.from('intern_profiles').insert({
-      id: userId,
-      nhc_id: nhcId,
-      verified_cert_id: verifiedCertId ? verifiedCertId.trim() : null,
-      education_level: educationLevel,
-      institution: institution ? institution.trim() : null,
-      discipline: discipline ? discipline.trim() : null,
-      work_experience: workExperience,
-      specialization_track: specializationTrack,
-      state_of_residence: stateOfResidence,
-      subdomain_handle: subdomainHandle,
-    });
+    // 3. Insert Intern Specific Profile. The 4-digit suffix can collide with an
+    // existing NHC ID or handle, so retry with a fresh one on a unique violation.
+    const slugBase = `${firstName.trim()}-${lastName.trim()}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'talent';
+    let nhcId = '';
+    let subdomainHandle = '';
+    let internError: { code?: string; message: string } | null = null;
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+      nhcId = `DGG-NHC-2026-${randomSuffix}`;
+      subdomainHandle = `${slugBase}-${randomSuffix}`;
+
+      ({ error: internError } = await supabaseAdmin.from('intern_profiles').insert({
+        id: userId,
+        nhc_id: nhcId,
+        verified_cert_id: verifiedCertId ? verifiedCertId.trim() : null,
+        education_level: educationLevel,
+        institution: institution ? institution.trim() : null,
+        discipline: discipline ? discipline.trim() : null,
+        work_experience: workExperience,
+        specialization_track: specializationTrack || undefined,
+        state_of_residence: stateOfResidence,
+        subdomain_handle: subdomainHandle,
+      }));
+
+      if (!internError || internError.code !== '23505') break;
+    }
 
     if (internError) {
+      await rollback();
       return NextResponse.json(
         { success: false, message: 'Intern profile insertion failed: ' + internError.message },
         { status: 500 }
       );
     }
+
+    await sendWelcomeEmail({ type: 'intern', to: cleanEmail, name: firstName.trim() });
 
     return NextResponse.json({
       success: true,

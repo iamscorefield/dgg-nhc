@@ -116,6 +116,12 @@ function resolveTemplateNumber(val: any): number {
   return isNaN(parsed) ? 1 : Math.max(1, Math.min(5, parsed));
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type PublicRow = Record<string, any>;
+
+const PUBLIC_INTERN_COLUMNS: string =
+  'id, nhc_id, subdomain_handle, portfolio_template, headline, headline_description, bio, skills, skills_specialization, projects, social_links, tier, institution, discipline, education_level, specialization_track, state_of_residence, verified_cert_id, ongoing_assignments, sprint_attendance_score';
+
 export default function DynamicSubdomainPortfolioPage() {
   const params = useParams();
   const subdomain = params?.subdomain as string;
@@ -224,17 +230,19 @@ export default function DynamicSubdomainPortfolioPage() {
       // Fetch intern profile by subdomain handle
       let { data: intern, error } = await supabase
         .from('intern_profiles')
-        .select('*')
+        // Public columns only: wallet and click counters are private.
+          .select(PUBLIC_INTERN_COLUMNS)
         .eq('subdomain_handle', subdomain)
-        .maybeSingle();
+        .maybeSingle<PublicRow>();
 
       // Fallback lookup by id if handle didn't match
       if (!intern && !error) {
         const { data: fallbackIntern } = await supabase
           .from('intern_profiles')
-          .select('*')
+          // Public columns only: wallet and click counters are private.
+          .select(PUBLIC_INTERN_COLUMNS)
           .eq('id', subdomain)
-          .maybeSingle();
+          .maybeSingle<PublicRow>();
         intern = fallbackIntern;
       }
 
@@ -244,9 +252,9 @@ export default function DynamicSubdomainPortfolioPage() {
         // Fetch user profile info
         const { data: userProf } = await supabase
           .from('profiles')
-          .select('first_name, last_name, email, avatar_url')
+          .select((authData?.user ? 'first_name, last_name, email, avatar_url' : 'first_name, last_name, avatar_url') as string)
           .eq('id', targetUserId)
-          .maybeSingle();
+          .maybeSingle<PublicRow>();
 
         if (authData?.user && detectedRole === 'startup') {
           const { data: placement } = await supabase
@@ -423,7 +431,6 @@ export default function DynamicSubdomainPortfolioPage() {
           intern_id: portfolio.id,
           role_title: roleTitle || `${portfolio.track} Associate`,
           intern_tier: portfolio.tier,
-          trial_duration_weeks: portfolio.trialWeeks,
           contract_term: contractTerm,
           pre_agreed_stipend: proposedStipend,
           terms_agreed_by_startup: true,
@@ -477,7 +484,6 @@ export default function DynamicSubdomainPortfolioPage() {
           status: 'INVITED',
           contract_term: contractTerm,
           pre_agreed_stipend: proposedStipend,
-          trial_duration_weeks: portfolio.trialWeeks,
           terms_agreed_by_startup: true,
           terms_agreed_by_intern: false,
         })
@@ -488,7 +494,6 @@ export default function DynamicSubdomainPortfolioPage() {
         intern_id: portfolio.id,
         role_title: roleTitle,
         intern_tier: portfolio.tier,
-        trial_duration_weeks: portfolio.trialWeeks,
         contract_term: contractTerm,
         pre_agreed_stipend: proposedStipend,
         terms_agreed_by_startup: true,

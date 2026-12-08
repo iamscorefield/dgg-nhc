@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { useRoleGuard } from '@/lib/useRoleGuard';
 import {
   LayoutDashboard,
   Users,
@@ -31,6 +32,7 @@ export default function StartupLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const authorized = useRoleGuard('entrepreneur');
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [companyName, setCompanyName] = useState('Enterprise Partner');
@@ -156,6 +158,14 @@ export default function StartupLayout({
     if (exact) return pathname === href;
     return pathname.startsWith(href);
   };
+
+  if (!authorized) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500 text-xs font-mono">
+        Verifying access…
+      </div>
+    );
+  }
 
   return (
     <div className={`min-h-screen flex flex-col lg:flex-row font-sans transition-colors duration-300 ${darkMode ? 'bg-[#07020d] text-white' : 'bg-[#f8fafc] text-slate-800'}`}>

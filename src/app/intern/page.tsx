@@ -79,9 +79,9 @@ export default function InternDashboardOverview() {
         supabase.from('intern_profiles').select('*').eq('id', userId).maybeSingle(),
         supabase.from('placements').select('id, startup_id, role_title, pre_agreed_stipend, status, pipeline_stage').eq('intern_id', userId),
         supabase.from('sprint_milestones').select('id, status').eq('intern_id', userId),
-        supabase.from('referral_transactions').select('amount, status').eq('intern_id', userId),
-        // Fetch financial transactions/disbursements to verify realized escrow funds
-        supabase.from('financial_transactions').select('amount_naira, status, transaction_type').eq('startup_id', userId)
+        supabase.from('referral_transactions').select('commission_amount, status').eq('referrer_id', userId),
+        // Funds released TO this intern (the intern is the recipient, not the startup)
+        supabase.from('financial_transactions').select('amount_naira, status, transaction_type').eq('intern_id', userId)
       ]);
 
       if (profile) {
@@ -141,8 +141,9 @@ export default function InternDashboardOverview() {
       let affiliatePending = 0;
 
       (referralsData || []).forEach((r: any) => {
-        const amt = Number(r.amount) || 0;
-        if (r.status === 'APPROVED' || r.status === 'PAID') {
+        const amt = Number(r.commission_amount) || 0;
+        const status = String(r.status).toUpperCase();
+        if (status === 'APPROVED' || status === 'PAID') {
           affiliateApproved += amt;
         } else {
           affiliatePending += amt;

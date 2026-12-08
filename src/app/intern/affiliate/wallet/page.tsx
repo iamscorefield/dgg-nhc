@@ -89,27 +89,8 @@ export default function ModernEarningsWalletPage() {
       const fullName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Apprentice';
       setNewBank((prev) => ({ ...prev, accountName: fullName }));
 
-      // Bank account hydration
-      if (internProfile?.payout_bank_name && internProfile?.payout_account_number) {
-        setBankAccounts([
-          {
-            id: 'bank-primary',
-            bankName: internProfile.payout_bank_name,
-            accountNumber: internProfile.payout_account_number,
-            accountName: fullName,
-            isPrimary: true,
-          },
-        ]);
-      } else {
-        const localBanks = localStorage.getItem(`dgg_banks_${uid}`);
-        if (localBanks) {
-          try {
-            setBankAccounts(JSON.parse(localBanks));
-          } catch (e) {
-            setBankAccounts([]);
-          }
-        }
-      }
+      // Bank account hydration from the database (visible to admins for payouts)
+      await refreshBankAccounts(uid);
 
       // Process live transactions & categorize balances
       let affSum = 0;
@@ -174,11 +155,34 @@ export default function ModernEarningsWalletPage() {
     loadWalletData();
   }, []);
 
-  const saveBankAccountsToStorage = (accounts: BankAccount[]) => {
-    setBankAccounts(accounts);
-    if (userId) {
-      localStorage.setItem(`dgg_banks_${userId}`, JSON.stringify(accounts));
+  // Bank accounts live in user_bank_accounts so they follow the user across
+  // devices and admins can see where to send payouts.
+  async function refreshBankAccounts(uid: string) {
+    const { data, error } = await supabase
+      .from('user_bank_accounts')
+      .select('id, bank_name, account_number, account_name, is_primary')
+      .eq('user_id', uid)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      console.error('Bank accounts load error:', error.message);
+      return;
     }
+
+    setBankAccounts(
+      (data || []).map((b) => ({
+        id: b.id,
+        bankName: b.bank_name,
+        accountNumber: b.account_number,
+        accountName: b.account_name,
+        isPrimary: Boolean(b.is_primary),
+      }))
+    );
+  }
+
+  const showNotice = (msg: string) => {
+    setActionNotice(msg);
+    setTimeout(() => setActionNotice(null), 3000);
   };
 
   const handleLinkBank = async (e: React.FormEvent) => {
@@ -200,52 +204,69 @@ export default function ModernEarningsWalletPage() {
       return;
     }
 
-    const isFirst = bankAccounts.length === 0;
-    const newEntry: BankAccount = {
-      id: `bank-${Date.now()}`,
-      bankName: newBank.bankName,
-      accountNumber: newBank.accountNumber,
-      accountName: newBank.accountName,
-      isPrimary: isFirst,
-    };
+    if (!userId) return;
 
-    const updated = [...bankAccounts, newEntry];
-    saveBankAccountsToStorage(updated);
+    const { error } = await supabase.from('user_bank_accounts').insert({
+      user_id: userId,
+      bank_name: newBank.bankName,
+      account_number: newBank.accountNumber,
+      account_name: newBank.accountName,
+      is_primary: bankAccounts.length === 0,
+    });
 
-    if (isFirst && userId) {
-      await supabase
-        .from('intern_profiles')
-        .update({
-          payout_bank_name: newBank.bankName,
-          payout_account_number: newBank.accountNumber,
-        })
-        .eq('id', userId);
+    if (error) {
+      setErrorNotice(`Could not link account: ${error.message}`);
+      return;
     }
 
+    await refreshBankAccounts(userId);
     setNewBank({ bankName: '', accountNumber: '', accountName: newBank.accountName });
-    setActionNotice('New settlement account linked successfully.');
-    setTimeout(() => setActionNotice(null), 3000);
+    showNotice('New settlement account linked successfully.');
   };
 
   const handleSetPrimary = async (id: string) => {
-    const updated = bankAccounts.map((b) => ({ ...b, isPrimary: b.id === id }));
-    saveBankAccountsToStorage(updated);
-    const primary = updated.find((b) => b.isPrimary);
-    if (primary && userId) {
-      await supabase
-        .from('intern_profiles')
-        .update({ payout_bank_name: primary.bankName, payout_account_number: primary.accountNumber })
-        .eq('id', userId);
+    if (!userId) return;
+    setErrorNotice(null);
+
+    // Clear the old primary first, then set the new one.
+    const { error: clearError } = await supabase
+      .from('user_bank_accounts')
+      .update({ is_primary: false })
+      .eq('user_id', userId)
+      .neq('id', id);
+    const { error } = clearError
+      ? { error: clearError }
+      : await supabase.from('user_bank_accounts').update({ is_primary: true }).eq('id', id).eq('user_id', userId);
+
+    if (error) {
+      setErrorNotice(`Could not update primary account: ${error.message}`);
+      return;
     }
-    setActionNotice('Primary disbursement account updated.');
-    setTimeout(() => setActionNotice(null), 3000);
+
+    await refreshBankAccounts(userId);
+    showNotice('Primary disbursement account updated.');
   };
 
   const handleRemoveBank = async (id: string) => {
-    const updated = bankAccounts.filter((b) => b.id !== id);
-    saveBankAccountsToStorage(updated);
-    setActionNotice('Bank account removed.');
-    setTimeout(() => setActionNotice(null), 3000);
+    if (!userId) return;
+    setErrorNotice(null);
+
+    const removed = bankAccounts.find((b) => b.id === id);
+    const { error } = await supabase.from('user_bank_accounts').delete().eq('id', id).eq('user_id', userId);
+
+    if (error) {
+      setErrorNotice(`Could not remove account: ${error.message}`);
+      return;
+    }
+
+    // Keep one primary account if the primary was removed.
+    const remaining = bankAccounts.filter((b) => b.id !== id);
+    if (removed?.isPrimary && remaining.length > 0) {
+      await supabase.from('user_bank_accounts').update({ is_primary: true }).eq('id', remaining[0].id).eq('user_id', userId);
+    }
+
+    await refreshBankAccounts(userId);
+    showNotice('Bank account removed.');
   };
 
   const handleExecuteWithdrawal = async (e: React.FormEvent) => {

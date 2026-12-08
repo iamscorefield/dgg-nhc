@@ -91,21 +91,6 @@ export default function ModernAdminEscrowPage() {
         return;
       }
 
-      // Trigger notification email hook when payout is settled
-      try {
-        await fetch('/api/notifications', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'intern_welcome', // Or specialized admin notification handler
-            recipientEmail: 'scorefield@dglobalgrowthfield.com',
-            name: 'Admin Clearance'
-          }),
-        });
-      } catch (notifErr) {
-        console.error('Admin notification dispatch error:', notifErr);
-      }
-
       setActionNotice('Transaction successfully marked as Paid. Intern wallet updated instantly.');
       setTimeout(() => setActionNotice(null), 3500);
       setSelectedTx(null);

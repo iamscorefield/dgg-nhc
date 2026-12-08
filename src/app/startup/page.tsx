@@ -61,12 +61,16 @@ export default function StartupOverviewPage() {
       // 5. Escrow balances
       const { data: escrowRows } = await supabase
         .from('startup_payroll_escrow')
-        .select('amount, surcharge_fee')
+        .select('total_amount, base_stipend, surcharge_amount')
         .eq('startup_id', uid)
         .eq('status', 'HELD_IN_ESCROW');
 
+      // total_amount = base_stipend + surcharge_amount; fall back to the parts if unset.
       const totalEscrow = (escrowRows || []).reduce(
-        (acc, curr) => acc + (Number(curr.amount) || 0) + (Number(curr.surcharge_fee) || 0),
+        (acc, curr) =>
+          acc +
+          (Number(curr.total_amount) ||
+            (Number(curr.base_stipend) || 0) + (Number(curr.surcharge_amount) || 0)),
         0
       );
 

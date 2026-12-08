@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { authFetch } from '@/lib/authFetch';
 import {
   Bot,
   Sparkles,
@@ -153,7 +154,7 @@ export default function AIHelpPage() {
     setIsTyping(true);
 
     try {
-      const res = await fetch('/api/copilot', {
+      const res = await authFetch('/api/copilot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

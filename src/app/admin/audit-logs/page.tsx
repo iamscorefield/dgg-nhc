@@ -45,7 +45,7 @@ export default function AdminAuditLogsPage() {
     try {
       // 1. Check if a dedicated audit_logs table exists and has rows
       const { data: directLogs, error: logErr } = await supabase
-        .from('audit_logs')
+        .from('system_audit_logs')
         .select('*')
         .order('created_at', { ascending: false })
         .limit(50);
@@ -54,7 +54,7 @@ export default function AdminAuditLogsPage() {
         const formatted: AuditLog[] = directLogs.map((l: any) => ({
           id: `LOG-${l.id.substring(0, 8).toUpperCase()}`,
           actionCode: l.action_code || 'SYSTEM_ACTION',
-          actor: l.actor_name || 'Admin Officer',
+          actor: l.actor_id ? `User ${String(l.actor_id).substring(0, 8)}` : 'System',
           actorRole: l.actor_role || 'ADMIN_OPERATIONS',
           targetEntity: l.target_entity || 'Platform System',
           ipAddress: l.ip_address || '102.89.41.18',
@@ -86,7 +86,7 @@ export default function AdminAuditLogsPage() {
           .limit(20),
         supabase
           .from('referral_transactions')
-          .select('id, amount, status, created_at, intern_id')
+          .select('id, commission_amount, status, created_at, referrer_id')
           .order('created_at', { ascending: false })
           .limit(20)
       ]);
@@ -140,13 +140,13 @@ export default function AdminAuditLogsPage() {
           actionCode: 'AFFILIATE_COMMISSION_LOGGED',
           actor: 'Attribution Webhook',
           actorRole: 'SYSTEM_BOT',
-          targetEntity: `Commission: ₦${(Number(r.amount) || 0).toLocaleString()}`,
+          targetEntity: `Commission: ₦${(Number(r.commission_amount) || 0).toLocaleString()}`,
           ipAddress: '127.0.0.1 (Webhook Gateway)',
           severity: r.status === 'APPROVED' ? 'INFO' : 'WARNING',
           timestamp: new Date(r.created_at).toLocaleString(),
           payload: {
             transaction_id: r.id,
-            amount: r.amount,
+            amount: r.commission_amount,
             status: r.status,
           },
         });

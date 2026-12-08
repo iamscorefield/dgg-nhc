@@ -1,15 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { isSafeHandle } from '@/lib/serverAuth';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-
-const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(req: NextRequest) {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let body: any = {};
     const text = await req.text();
     if (text) {
@@ -18,12 +15,16 @@ export async function POST(req: NextRequest) {
 
     const { clickId, durationSeconds, subdomain, targetPage, deviceType, sessionToken } = body;
 
-    // 1. Duration Beacon Update (sendBeacon sends POST)
+    // 1. Duration Beacon Update (sendBeacon sends POST). Clamp to 0..4h so a
+    // public endpoint can't write arbitrary values into the analytics ledger.
     if (clickId && typeof durationSeconds === 'number') {
+      if (!UUID_RE.test(String(clickId))) {
+        return NextResponse.json({ success: false }, { status: 400 });
+      }
       await supabaseAdmin
         .from('referral_clicks_ledger')
         .update({
-          duration_seconds: durationSeconds,
+          duration_seconds: Math.max(0, Math.min(14400, Math.round(durationSeconds))),
           updated_at: new Date().toISOString(),
         })
         .eq('id', clickId);
@@ -31,7 +32,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
-    if (!subdomain) {
+    // The handle is interpolated into a PostgREST .or() filter below, so it must
+    // not contain filter syntax such as commas, dots or parentheses.
+    if (!isSafeHandle(subdomain)) {
       return NextResponse.json({ success: false, message: 'Subdomain or NHC tag required' }, { status: 400 });
     }
 

@@ -78,7 +78,7 @@ export default function AdminDashboardPage() {
             pipeline_stage,
             created_at,
             startup_profiles:startup_id ( company_name ),
-            profiles:intern_id ( first_name, last_name )
+            intern_profiles:intern_id ( profiles ( first_name, last_name ) )
           `)
           .order('created_at', { ascending: false }),
 
@@ -92,7 +92,7 @@ export default function AdminDashboardPage() {
 
         supabase
           .from('referral_transactions')
-          .select('amount, status')
+          .select('commission_amount, status')
       ]);
 
       // 2. Compute Real Financial & Placement Metrics
@@ -113,8 +113,8 @@ export default function AdminDashboardPage() {
 
       // Pending affiliate commission sum
       const pendingAffiliate = (affiliateReferrals || [])
-        .filter((r: any) => r.status === 'PENDING')
-        .reduce((sum: number, cur: any) => sum + (Number(cur.amount) || 0), 0);
+        .filter((r: any) => String(r.status).toUpperCase() === 'PENDING')
+        .reduce((sum: number, cur: any) => sum + (Number(cur.commission_amount) || 0), 0);
 
       const platformCut = totalEscrowStipends * 0.10;
       const grossVolume = totalEscrowStipends + platformCut;
@@ -133,7 +133,8 @@ export default function AdminDashboardPage() {
       // 3. Formulate Real Dynamic Audit Ledger from Live DB Placements
       const formattedEvents: LiveAuditEvent[] = (allPlacements || []).slice(0, 8).map((p: any) => {
         const startupName = p.startup_profiles?.company_name || 'Enterprise Partner';
-        const internName = `${p.profiles?.first_name || 'Candidate'} ${p.profiles?.last_name || ''}`.trim();
+        const internProfile = p.intern_profiles?.profiles;
+        const internName = `${internProfile?.first_name || 'Candidate'} ${internProfile?.last_name || ''}`.trim();
         const stipendFormatted = `₦${(Number(p.pre_agreed_stipend) || 0).toLocaleString()}`;
         
         let type: LiveAuditEvent['type'] = 'offer';

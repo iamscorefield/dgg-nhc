@@ -347,7 +347,6 @@ export default function AdminStartupsAndClearinghousePage() {
         intern_id: selectedInternId,
         role_title: adminRoleTitle,
         intern_tier: tierMeta.tier,
-        trial_duration_weeks: tierMeta.trialWeeks,
         contract_term: adminContractTerm,
         pre_agreed_stipend: adminStipend,
         terms_agreed_by_startup: true,

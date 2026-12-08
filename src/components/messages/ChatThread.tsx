@@ -16,7 +16,7 @@ interface ChatMessage {
   id: string;
   placement_id: string;
   sender_id: string;
-  message: string;
+  message_text: string;
   contains_restricted_contact?: boolean;
   created_at: string;
 }
@@ -27,6 +27,7 @@ interface ChatThreadProps {
   internTrack: string;
   currentUserId: string;
   isContractSigned: boolean;
+  currentUserRole?: string;
 }
 
 export default function ChatThread({
@@ -35,6 +36,7 @@ export default function ChatThread({
   internTrack,
   currentUserId,
   isContractSigned,
+  currentUserRole = 'entrepreneur',
 }: ChatThreadProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputVal, setInputVal] = useState('');
@@ -105,7 +107,8 @@ export default function ChatThread({
     const { error } = await supabase.from('placement_messages').insert({
       placement_id: placementId,
       sender_id: currentUserId,
-      message: moderation.cleanText,
+      message_text: moderation.cleanText,
+      sender_role: currentUserRole,
       contains_restricted_contact: moderation.hasRestrictedContent,
     });
 
@@ -170,7 +173,7 @@ export default function ChatThread({
                       : 'bg-white border border-slate-200 text-slate-900 rounded-tl-none shadow-sm'
                   }`}
                 >
-                  <p className="whitespace-pre-wrap">{msg.message}</p>
+                  <p className="whitespace-pre-wrap">{msg.message_text}</p>
                   {msg.contains_restricted_contact && (
                     <div className="mt-1 pt-1 border-t border-white/20 text-[9px] font-mono opacity-80 flex items-center space-x-1">
                       <ShieldAlert className="w-2.5 h-2.5" />

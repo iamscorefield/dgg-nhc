@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { sendWelcomeEmail } from '@/lib/welcomeEmail';
 
 export async function POST(req: Request) {
   try {
@@ -23,24 +24,32 @@ export async function POST(req: Request) {
       password,
     } = body;
 
-    if (!corporateEmail || !companyName || !rcNumber) {
+    if (!corporateEmail || !companyName || !rcNumber || !founderName) {
       return NextResponse.json(
         { success: false, message: 'Missing corporate registration details.' },
         { status: 400 }
       );
     }
 
-    // Default startup password if booking without explicit password field
-    const safePassword = password || 'Startup2026!';
+    // No default password: a shared fallback would let anyone sign in to any startup account.
+    if (typeof password !== 'string' || password.length < 6) {
+      return NextResponse.json(
+        { success: false, message: 'Password must be at least 6 characters.' },
+        { status: 400 }
+      );
+    }
+
+    const cleanEmail = String(corporateEmail).trim().toLowerCase();
+    const cleanFounder = String(founderName).trim();
 
     // 1. Create User in Supabase Auth
     const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email: corporateEmail,
-      password: safePassword,
+      email: cleanEmail,
+      password,
       email_confirm: true,
       user_metadata: {
         company_name: companyName,
-        founder_name: founderName,
+        founder_name: cleanFounder,
         role: 'entrepreneur',
       },
     });
@@ -54,18 +63,26 @@ export async function POST(req: Request) {
 
     const userId = authUser.user.id;
 
+    // Undo the auth user if a profile insert fails, so the email can be used again.
+    const rollback = async () => {
+      await supabaseAdmin.from('profiles').delete().eq('id', userId);
+      await supabaseAdmin.auth.admin.deleteUser(userId);
+    };
+
     // 2. Insert Core Profile (status: pending_assessment)
+    const nameParts = cleanFounder.split(/\s+/);
     const { error: profileError } = await supabaseAdmin.from('profiles').insert({
       id: userId,
       role: 'entrepreneur',
       status: 'pending_assessment',
-      first_name: founderName.split(' ')[0] || founderName,
-      last_name: founderName.split(' ').slice(1).join(' ') || 'Founder',
-      email: corporateEmail,
+      first_name: nameParts[0] || cleanFounder,
+      last_name: nameParts.slice(1).join(' ') || 'Founder',
+      email: cleanEmail,
       phone,
     });
 
     if (profileError) {
+      await rollback();
       return NextResponse.json(
         { success: false, message: 'Profile insertion failed: ' + profileError.message },
         { status: 500 }
@@ -78,9 +95,9 @@ export async function POST(req: Request) {
       company_name: companyName,
       rc_number: rcNumber,
       business_category: businessCategory,
-      founder_name: founderName,
+      founder_name: cleanFounder,
       founder_role: founderRole,
-      corporate_email: corporateEmail,
+      corporate_email: cleanEmail,
       phone,
       physical_address: physicalAddress,
       operating_state: operatingState,
@@ -93,11 +110,14 @@ export async function POST(req: Request) {
     });
 
     if (startupError) {
+      await rollback();
       return NextResponse.json(
         { success: false, message: 'Startup profile failed: ' + startupError.message },
         { status: 500 }
       );
     }
+
+    await sendWelcomeEmail({ type: 'startup', to: cleanEmail, name: cleanFounder, companyName });
 
     return NextResponse.json({
       success: true,

@@ -181,7 +181,6 @@ export default function StartupDirectoryPage() {
       intern_id: selectedCandidate.id,
       role_title: roleTitle,
       intern_tier: selectedCandidate.tier,
-      trial_duration_weeks: selectedCandidate.trialWeeks,
       contract_term: contractTerm,
       pre_agreed_stipend: proposedStipend,
       terms_agreed_by_startup: true,

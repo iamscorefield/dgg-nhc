@@ -153,7 +153,6 @@ export default function PostInternshipRolePage() {
         role_title: roleData.title,
         track: finalTrack,
         stipend_amount: stipendNum,
-        trial_tier: roleData.trialTier,
         work_mode: roleData.workMode,
         location: roleData.location,
         description: roleData.description,

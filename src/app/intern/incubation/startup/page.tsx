@@ -113,11 +113,18 @@ export default function InternIncubationOffersPage() {
 
     const { data: intern } = await supabase
       .from('intern_profiles')
-      .select('nhc_id, specialization_track, tier, completed_projects_count')
+      .select('nhc_id, specialization_track, tier')
       .eq('id', uid)
       .maybeSingle();
 
-    const completed = intern?.completed_projects_count || 0;
+    // Completed engagements drive the tier; there is no stored counter column.
+    const { count: completedCount } = await supabase
+      .from('placements')
+      .select('id', { count: 'exact', head: true })
+      .eq('intern_id', uid)
+      .eq('status', 'COMPLETED');
+
+    const completed = completedCount || 0;
     let resolvedTier = 'Tier 1: Foundation (2-Week Trial)';
     if (completed >= 4) {
       resolvedTier = 'Tier 3: Nexus Pro (Zero Trial / Instant Deploy)';
@@ -175,7 +182,7 @@ export default function InternIncubationOffersPage() {
       const startupIds = Array.from(new Set(jobsData.map((j) => j.startup_id)));
       const { data: startupProfiles } = await supabase
         .from('startup_profiles')
-        .select('id, company_name, rc_number, nhc_id, founder_name, description, core_services, target_audience')
+        .select('id, company_name, rc_number, nhc_id, founder_name, company_summary, core_services, target_audience')
         .in('id', startupIds);
 
       const startupMap: Record<string, any> = {};
@@ -185,7 +192,7 @@ export default function InternIncubationOffersPage() {
           rc: sp.rc_number || 'RC-VERIFIED',
           nhcId: sp.nhc_id || 'DGG-NHC-2026',
           founderName: sp.founder_name || 'Executive Director',
-          companyDescription: sp.description || 'Verified enterprise startup offering tech apprenticeships.',
+          companyDescription: sp.company_summary ||'Verified enterprise startup offering tech apprenticeships.',
           coreServices: Array.isArray(sp.core_services) ? sp.core_services : [],
           targetAudience: Array.isArray(sp.target_audience) ? sp.target_audience : [],
         };
