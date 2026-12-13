@@ -1,0 +1,10 @@
+import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
+
+// Public pages only. Portals, auth pages and individual portfolios are excluded.
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [
+    { url: SITE_URL, changeFrequency: "monthly", priority: 1 },
+    { url: `${SITE_URL}/how-it-works`, changeFrequency: "monthly", priority: 0.8 },
+  ];
+}

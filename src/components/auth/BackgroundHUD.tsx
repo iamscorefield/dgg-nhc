@@ -22,7 +22,6 @@ export default function BackgroundHUD() {
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
   const [timeStr, setTimeStr] = useState('00:00:00 WAT');
-  const [dateStr, setDateStr] = useState('Sep 13, 2026');
 
   // Background 3-second presentation video slide switcher
   useEffect(() => {
@@ -73,14 +72,6 @@ export default function BackgroundHUD() {
           second: '2-digit'
         }) + ' WAT'
       );
-      setDateStr(
-        now.toLocaleDateString('en-US', {
-          timeZone: 'Africa/Lagos',
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric'
-        })
-      );
     };
 
     updateTime();
@@ -118,20 +109,11 @@ export default function BackgroundHUD() {
           </span>
         </div>
 
-        {/* Right: Weather & WAT Live Clock */}
+        {/* Right: WAT Live Clock */}
         <div className="flex items-center justify-center gap-2 sm:gap-3 pointer-events-auto w-full md:w-auto">
-          <div className="bg-black/55 border border-white/10 px-3 sm:px-4 py-1.5 rounded-xl backdrop-blur-md text-left shadow-md">
-            <p className="text-[9px] font-black tracking-wider text-[#f2b42c] uppercase leading-none">
-              Lagos, NG
-            </p>
-            <p className="text-[9px] font-mono-tech text-white/60 mt-1">29°C · Scattered</p>
-          </div>
-          <div className="bg-black/55 border border-white/10 px-3 sm:px-4 py-1.5 rounded-xl backdrop-blur-md flex flex-col justify-center text-right min-w-[130px] sm:min-w-[145px] h-[38px] shadow-md">
+          <div className="bg-black/55 border border-white/10 px-3 sm:px-4 py-1.5 rounded-xl backdrop-blur-md flex items-center justify-center min-w-[130px] sm:min-w-[145px] h-[38px] shadow-md">
             <span className="text-[11px] sm:text-xs font-mono-tech font-bold text-white tracking-wide leading-none">
               {timeStr}
-            </span>
-            <span className="text-[8px] font-bold text-white/50 tracking-widest uppercase mt-1 leading-none">
-              {dateStr}
             </span>
           </div>
         </div>

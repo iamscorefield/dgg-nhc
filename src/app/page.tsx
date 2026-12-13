@@ -8,6 +8,7 @@ import Card1InternSignup from '@/components/auth/Card1InternSignup';
 import Card2StartupSignup from '@/components/auth/Card2StartupSignup';
 import CardSignIn from '@/components/auth/CardSignIn';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 export default function OnboardingGateway() {
   const router = useRouter();
@@ -81,13 +82,12 @@ export default function OnboardingGateway() {
           >
             Terms & Conditions <span className="text-[10px] text-[#f2b42c]">→</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setModalType('workflow')}
+          <Link
+            href="/how-it-works"
             className="text-white/70 hover:text-white transition-colors cursor-pointer"
           >
             How It Works <span className="text-[10px] text-[#f2b42c]">→</span>
-          </button>
+          </Link>
         </div>
 
         {/* Center: Copyright */}
