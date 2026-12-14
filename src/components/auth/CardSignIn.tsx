@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { track } from '@/lib/analytics';
 import Link from 'next/link';
 import { Loader2, ArrowLeft, Lock, Mail, Calendar, Clock, AlertCircle, KeyRound, CheckCircle2 } from 'lucide-react';
 
@@ -79,7 +80,7 @@ export default function CardSignIn({ onBack, onSwitchToSignup, onSuccess }: Card
       return;
     }
 
-    await routeUserAfterAuth(data.user.id, cleanEmail);
+    await routeUserAfterAuth(data.user.id, cleanEmail, 'otp');
   };
 
   const handleSignIn = async (e: React.FormEvent) => {
@@ -101,7 +102,7 @@ export default function CardSignIn({ onBack, onSwitchToSignup, onSuccess }: Card
         return;
       }
 
-      await routeUserAfterAuth(authData.user.id, cleanEmail);
+      await routeUserAfterAuth(authData.user.id, cleanEmail, 'password');
     } catch (err: any) {
       console.error('Sign-in exception:', err);
       setErrorMessage(err?.message || 'Network or server error during sign-in.');
@@ -109,7 +110,7 @@ export default function CardSignIn({ onBack, onSwitchToSignup, onSuccess }: Card
     }
   };
 
-  const routeUserAfterAuth = async (userId: string, cleanEmail: string) => {
+  const routeUserAfterAuth = async (userId: string, cleanEmail: string, method: 'password' | 'otp') => {
     let { data: profile } = await supabase
       .from('profiles')
       .select('role, status, first_name, last_name')
@@ -151,6 +152,11 @@ export default function CardSignIn({ onBack, onSwitchToSignup, onSuccess }: Card
     }
 
     setLoading(false);
+    // Only the sign-in method and a coarse role: no user ID, email or name.
+    track('login', {
+      method,
+      role: profile.role === 'admin' ? 'admin' : profile.role === 'entrepreneur' ? 'employer' : 'talent',
+    });
     if (profile.role === 'admin') {
       if (onSuccess) onSuccess('admin');
       router.push('/admin');

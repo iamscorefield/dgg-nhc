@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 import { SITE_URL } from "@/lib/site";
+import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 const TITLE = "DGG NexusHub | Hire Verified Tech Talent in Nigeria";
 const DESCRIPTION =
   "DGG NexusHub connects Nigerian startups and business owners with verified tech talent trained at DGG Academy and admitted only after scoring 80% or above.";
@@ -64,6 +65,7 @@ export default function RootLayout({
           }}
         />
         {children}
+        <GoogleAnalytics />
       </body>
     </html>
   );

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
+import { track } from '@/lib/analytics';
 import {
   Users,
   Search,
@@ -195,6 +196,9 @@ export default function StartupDirectoryPage() {
       alert(`Offer Dispatch Failed: ${error.message}`);
       return;
     }
+
+    // Analytics: offer saved. No talent name or ID is sent.
+    track('hire_request');
 
     setOfferSuccessNotice(
       `Incubation Offer dispatched to ${selectedCandidate.name}! The terms are pre-sealed: ${contractTerm.replace('_', ' ')} @ ₦${proposedStipend.toLocaleString()}/mo with ${selectedCandidate.trialDurationText}.`
