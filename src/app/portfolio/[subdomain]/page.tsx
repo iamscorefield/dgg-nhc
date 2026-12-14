@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import ReferralTracker from '@/components/analytics/ReferralTracker';
 import { supabase } from '@/lib/supabaseClient';
+import { track } from '@/lib/analytics';
 import {
   ShieldCheck,
   ExternalLink,
@@ -257,6 +258,9 @@ export default function DynamicSubdomainPortfolioPage() {
           .maybeSingle<PublicRow>();
 
         if (authData?.user && detectedRole === 'startup') {
+          // Analytics: an employer viewed a talent profile. No name or ID is sent.
+          track('profile_view');
+
           const { data: placement } = await supabase
             .from('placements')
             .select('id, pipeline_stage')
@@ -475,8 +479,9 @@ export default function DynamicSubdomainPortfolioPage() {
       .eq('intern_id', portfolio.id)
       .maybeSingle();
 
+    let offerError: unknown = null;
     if (existing) {
-      await supabase
+      ({ error: offerError } = await supabase
         .from('placements')
         .update({
           role_title: roleTitle,
@@ -487,9 +492,9 @@ export default function DynamicSubdomainPortfolioPage() {
           terms_agreed_by_startup: true,
           terms_agreed_by_intern: false,
         })
-        .eq('id', existing.id);
+        .eq('id', existing.id));
     } else {
-      await supabase.from('placements').insert({
+      ({ error: offerError } = await supabase.from('placements').insert({
         startup_id: currentUser.id,
         intern_id: portfolio.id,
         role_title: roleTitle,
@@ -500,8 +505,11 @@ export default function DynamicSubdomainPortfolioPage() {
         terms_agreed_by_intern: false,
         status: 'INVITED',
         pipeline_stage: isPro ? 'RETAINED' : 'OFFER_EXTENDED',
-      });
+      }));
     }
+
+    // Analytics: count only offers that were actually saved. No talent name or ID.
+    if (!offerError) track('hire_request');
 
     setDispatchingOffer(false);
     setOfferSuccessNotice(true);

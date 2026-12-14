@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import TrackedLink from "@/components/analytics/TrackedLink";
+import CookieSettingsLink from "@/components/analytics/CookieSettingsLink";
 
 const TITLE = "How DGG NexusHub Works | Verified Tech Talent in Nigeria";
 const DESCRIPTION =
@@ -106,12 +108,13 @@ export default function HowItWorksPage() {
           <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
             <h2 className="text-xl font-extrabold mb-5">For employers</h2>
             <Steps steps={EMPLOYER_STEPS} />
-            <Link
+            <TrackedLink
               href="/"
+              event="employer_signup_start"
               className="mt-6 inline-block w-full text-center py-3 rounded-xl bg-[#ff7a00] hover:opacity-95 font-bold text-sm"
             >
               Apply as an employer →
-            </Link>
+            </TrackedLink>
           </section>
         </div>
       </main>
@@ -126,6 +129,7 @@ export default function HowItWorksPage() {
             <a href="https://learning.dglobalgrowthfield.com/" className="text-purple-300 hover:underline">
               DGG Academy (LMS)
             </a>
+            <CookieSettingsLink className="text-white/60 hover:text-white" />
           </nav>
         </div>
       </footer>

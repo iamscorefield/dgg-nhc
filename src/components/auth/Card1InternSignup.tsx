@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ShieldCheck, Loader2, ArrowLeft, CheckCircle2, CheckCircle, ExternalLink } from 'lucide-react';
+import { track } from '@/lib/analytics';
 
 interface Card1InternSignupProps {
   onBack: () => void;
@@ -202,6 +203,7 @@ export default function Card1InternSignup({ onBack, onSuccess }: Card1InternSign
       const data = await res.json();
 
       if (data.success) {
+        track('talent_signup');
         setRegisteredData({
           nhcId: data.nhcId,
           subdomainHandle: data.subdomainHandle,

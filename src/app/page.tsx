@@ -9,6 +9,8 @@ import Card2StartupSignup from '@/components/auth/Card2StartupSignup';
 import CardSignIn from '@/components/auth/CardSignIn';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import CookieSettingsLink from '@/components/analytics/CookieSettingsLink';
+import { trackOncePerSession } from '@/lib/analytics';
 
 export default function OnboardingGateway() {
   const router = useRouter();
@@ -48,8 +50,13 @@ export default function OnboardingGateway() {
           {authState === 'selector' && (
             <Card0Selector
               onSelectRole={(role) => {
-                if (role === 'intern') setAuthState('intern_signup');
-                else setAuthState('startup_signup');
+                if (role === 'intern') {
+                  trackOncePerSession('talent_signup_start');
+                  setAuthState('intern_signup');
+                } else {
+                  trackOncePerSession('employer_signup_start');
+                  setAuthState('startup_signup');
+                }
               }}
               onSwitchToLogin={() => setAuthState('signin')}
             />
@@ -88,6 +95,7 @@ export default function OnboardingGateway() {
           >
             How It Works <span className="text-[10px] text-[#f2b42c]">→</span>
           </Link>
+          <CookieSettingsLink className="text-white/70 hover:text-white transition-colors" />
         </div>
 
         {/* Center: Copyright */}

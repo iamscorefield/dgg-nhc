@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ArrowLeft, Calendar, Loader2, CheckCircle, Lock } from 'lucide-react';
+import { track } from '@/lib/analytics';
 
 interface Card2StartupSignupProps {
   onBack: () => void;
@@ -81,6 +82,7 @@ export default function Card2StartupSignup({ onBack, onSuccess }: Card2StartupSi
       const data = await res.json();
 
       if (data.success) {
+        track('employer_signup');
         setMeetingBooked(true);
       } else {
         alert(`Registration failed: ${data.message}`);
